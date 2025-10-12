@@ -1,19 +1,23 @@
 // main.dart
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:litch/const.dart';
 import 'package:litch/services/auth_service.dart';
 import 'package:litch/views/home_page.dart';
 import 'package:litch/views/login_page.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart'; // ✅ Import ScreenUtil
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
-  runApp(MyApp());
+  runApp(const MyApp());
 }
 
 class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
@@ -22,75 +26,74 @@ class MyApp extends StatelessWidget {
           create: (_) => AuthService(),
         ),
       ],
-      child: MaterialApp(
-        title: 'E-Commerce Admin',
-        theme: ThemeData(
-          primarySwatch: Colors.blue,
-          useMaterial3: true,
-        ),
-        home: AuthenticationWrapper(),
+      child: ScreenUtilInit(
+        designSize: const Size(375, 812), // ✅ Base design size (example: iPhone X)
+        minTextAdapt: true,
+        splitScreenMode: true,
+        builder: (context, child) {
+          return MaterialApp(
+            title: 'Litch Fashion Admin',
+            debugShowCheckedModeBanner: false,
+            theme: ThemeData(
+              primarySwatch: Colors.blue,
+              useMaterial3: true,
+            ),
+            home: child,
+          );
+        },
+        child: const AuthenticationWrapper(), // ✅ Place your root widget here
       ),
     );
   }
 }
 
 class AuthenticationWrapper extends StatelessWidget {
+  const AuthenticationWrapper({super.key});
+
   @override
   Widget build(BuildContext context) {
     final authService = Provider.of<AuthService>(context);
-    
+
     return StreamBuilder<User?>(
       stream: authService.authStateChanges,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const SplashScreen();
         }
-        
+
         if (snapshot.hasData) {
-          return AdminDashboardScreen();
+          return const AdminDashboardScreen();
         }
-        
-        return AdminLoginScreen();
+
+        return const AdminLoginScreen();
       },
     );
   }
 }
 
 class SplashScreen extends StatelessWidget {
-  const SplashScreen({Key? key}) : super(key: key);
+  const SplashScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: black,
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+             Container(
+          width: 150.w,
+          height: 100.w,
+          decoration: BoxDecoration(
+            color: Colors.black,
+          ),
+          child: Image.asset("assets/litch_transparent.png", fit: BoxFit.cover)
+        ),
+           
             Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: Colors.blue.shade50,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: const Icon(
-                Icons.admin_panel_settings,
-                size: 40,
-                color: Colors.blue,
-              ),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'E-Commerce Admin',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: Colors.black87,
-              ),
-            ),
-            const SizedBox(height: 20),
-            const CircularProgressIndicator(),
+              width: 100.w,
+              child: const LinearProgressIndicator()),
           ],
         ),
       ),

@@ -1,11 +1,12 @@
-// screens/admin_login_screen.dart
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:litch/const.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
 
 class AdminLoginScreen extends StatefulWidget {
-  const AdminLoginScreen({Key? key}) : super(key: key);
+  const AdminLoginScreen({super.key});
 
   @override
   State<AdminLoginScreen> createState() => _AdminLoginScreenState();
@@ -26,46 +27,40 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     super.dispose();
   }
 
-  Future<void> _login() async {
-    if (!_formKey.currentState!.validate()) return;
+ Future<void> _login() async {
+  if (!_formKey.currentState!.validate()) return;
 
-    setState(() {
-      _isLoading = true;
-    });
+  if (!mounted) return; // ✅ Safety check before any state change
+  setState(() => _isLoading = true);
 
-    try {
-      final authService = Provider.of<AuthService>(context, listen: false);
-      await authService.signInWithEmailAndPassword(
-        _emailController.text.trim(),
-        _passwordController.text.trim(),
-      );
-      
-      // Login successful - navigation will be handled by auth state listener
-    } on FirebaseAuthException catch (e) {
-      String message = 'Login failed. Please try again.';
-      
-      if (e.code == 'user-not-found') {
-        message = 'No admin account found with this email.';
-      } else if (e.code == 'wrong-password') {
-        message = 'Invalid password.';
-      } else if (e.code == 'invalid-email') {
-        message = 'Invalid email address.';
-      }
-      
-      _showErrorDialog(message);
-    } catch (e) {
-      _showErrorDialog(e.toString().replaceFirst('Exception: ', ''));
-    } finally {
-      setState(() {
-        _isLoading = false;
-      });
-    }
+  try {
+    final authService = Provider.of<AuthService>(context, listen: false);
+    await authService.signInWithEmailAndPassword(
+      _emailController.text.trim(),
+      _passwordController.text.trim(),
+    );
+  } on FirebaseAuthException catch (e) {
+    if (!mounted) return; // ✅ Important for async catch blocks
+    String message = 'Login failed. Please try again.';
+    if (e.code == 'user-not-found') message = 'No admin account found.';
+    else if (e.code == 'wrong-password') message = 'Invalid password.';
+    else if (e.code == 'invalid-email') message = 'Invalid email address.';
+    _showErrorDialog(message);
+  } catch (e) {
+    if (!mounted) return; // ✅ Prevent setState/dialog if screen closed
+    _showErrorDialog(e.toString());
+  } finally {
+    if (!mounted) return; // ✅ Prevent setState after navigation
+    setState(() => _isLoading = false);
   }
+}
 
   void _showErrorDialog(String message) {
+    if (!mounted) return;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.r)),
         title: const Text('Login Failed'),
         content: Text(message),
         actions: [
@@ -80,21 +75,21 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final Color accent = buttonTheme;
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: black,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24.0),
+            padding: EdgeInsets.symmetric(horizontal: 28.w, vertical: 30.h),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                // Header
-                _buildHeader(),
-                const SizedBox(height: 40),
-                
-                // Login Form
-                _buildLoginForm(),
+                _buildHeader(accent),
+                SizedBox(height: 10.h),
+                _buildLoginForm(accent),
+                 SizedBox(height: 100.h),
               ],
             ),
           ),
@@ -103,44 +98,47 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(Color accent) {
     return Column(
       children: [
         Container(
-          width: 80,
-          height: 80,
+          width: 150.w,
+          height: 100.w,
           decoration: BoxDecoration(
-            color: Colors.blue.shade50,
-            borderRadius: BorderRadius.circular(20),
+            color: Colors.black,
           ),
-          child: const Icon(
-            Icons.admin_panel_settings,
-            size: 40,
-            color: Colors.blue,
-          ),
+          child: Image.asset("assets/litch_transparent.png", fit: BoxFit.cover)
         ),
-        const SizedBox(height: 20),
-        const Text(
+        SizedBox(height: 10.h),
+        Text(
           'Admin Login',
           style: TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.bold,
-            color: Colors.black87,
+            fontSize: 24.sp,
+            fontWeight: FontWeight.w500,
+            color: Colors.grey,
+            letterSpacing: 0.5,
           ),
         ),
-        const SizedBox(height: 8),
-        const Text(
+        SizedBox(height: 6.h),
+        Text(
           'Access your admin dashboard',
           style: TextStyle(
-            fontSize: 16,
-            color: Colors.grey,
+            fontSize: 15.sp,
+            color: Colors.grey.shade600,
           ),
+        ),
+        SizedBox(height: 10.h),
+        Divider(
+          color: Colors.grey.shade300,
+          thickness: 1,
+          indent: 40.w,
+          endIndent: 40.w,
         ),
       ],
     );
   }
 
-  Widget _buildLoginForm() {
+  Widget _buildLoginForm(Color accent) {
     return Form(
       key: _formKey,
       child: Column(
@@ -149,90 +147,102 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           TextFormField(
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
-            decoration: InputDecoration(
-              labelText: 'Admin Email',
-              prefixIcon: const Icon(Icons.email),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
+            decoration: _inputDecoration(
+              label: 'Admin Email',
+              icon: Icons.email_outlined,
             ),
             validator: (value) {
-              if (value == null || value.isEmpty) {
-                return 'Please enter your email';
-              }
+              if (value == null || value.isEmpty) return 'Please enter your email';
               if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
                 return 'Please enter a valid email';
               }
               return null;
             },
           ),
-          const SizedBox(height: 20),
-          
+          SizedBox(height: 20.h),
+
           // Password Field
           TextFormField(
             controller: _passwordController,
             obscureText: _obscurePassword,
-            decoration: InputDecoration(
-              labelText: 'Password',
-              prefixIcon: const Icon(Icons.lock),
+            decoration: _inputDecoration(
+              label: 'Password',
+              icon: Icons.lock_outline,
               suffixIcon: IconButton(
                 icon: Icon(
-                  _obscurePassword ? Icons.visibility : Icons.visibility_off,
+                  !_obscurePassword ? Icons.visibility : Icons.visibility_off,
+                  color: Colors.grey.shade500,
                 ),
-                onPressed: () {
-                  setState(() {
-                    _obscurePassword = !_obscurePassword;
-                  });
-                },
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
               ),
             ),
             validator: (value) {
-              if (value == null || value.isEmpty) {
-                return 'Please enter your password';
-              }
-              if (value.length < 6) {
-                return 'Password must be at least 6 characters';
-              }
+              if (value == null || value.isEmpty) return 'Please enter your password';
+              if (value.length < 6) return 'Password must be at least 6 characters';
               return null;
             },
           ),
-          const SizedBox(height: 30),
-          
+          SizedBox(height: 35.h),
+
           // Login Button
           SizedBox(
             width: double.infinity,
-            height: 50,
+            height: 50.h,
             child: ElevatedButton(
               onPressed: _isLoading ? null : _login,
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.blue,
+                backgroundColor: accent,
+                elevation: 4,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14.r),
                 ),
               ),
               child: _isLoading
                   ? const SizedBox(
-                      width: 20,
-                      height: 20,
+                      width: 24,
+                      height: 24,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
                         valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                       ),
                     )
-                  : const Text(
+                  : Text(
                       'Login as Admin',
                       style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 17.sp,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                        letterSpacing: 0.5,
                       ),
                     ),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  InputDecoration _inputDecoration({
+    required String label,
+    required IconData icon,
+    Widget? suffixIcon,
+  }) {
+    return InputDecoration(
+      
+      prefixIcon: Icon(icon, color: buttonTheme),
+      suffixIcon: suffixIcon,
+      filled: true,
+      hint: Text(label, style: TextStyle(fontSize: 15.sp, color: Colors.grey.shade500)),
+      fillColor: Colors.grey.shade100,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14.r),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14.r),
+        borderSide: BorderSide(color: Colors.blue.shade700, width: 1.4),
+      ),
+
     );
   }
 }

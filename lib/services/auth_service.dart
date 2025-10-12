@@ -23,20 +23,20 @@ class AuthService {
       }
       
       // Update last login time
-      await _firestore.collection('admins').doc(result.user!.uid).update({
+      await _firestore.collection('mainDocs').doc(result.user!.uid).update({
         'lastLogin': FieldValue.serverTimestamp(),
       });
       
       return result.user;
     } catch (e) {
-      throw e;
+      rethrow;
     }
   }
 
   // Check if user has admin privileges
   Future<bool> _checkIfAdmin(String uid) async {
     try {
-      DocumentSnapshot adminDoc = await _firestore.collection('admins').doc(uid).get();
+      DocumentSnapshot adminDoc = await _firestore.collection('mainDocs').doc(uid).get();
       return adminDoc.exists;
     } catch (e) {
       return false;
