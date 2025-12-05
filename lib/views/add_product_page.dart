@@ -49,7 +49,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
   final ImagePicker _picker = ImagePicker();
 
   // Options
-  final List<String> _categories = ['Men', 'Women'];
+  final List<String> _categories = ['Men', 'Women','Unisex'];
 
   final Map<String, List<String>> _subCategories = {
     'Men': [
@@ -85,6 +85,18 @@ class _AddProductScreenState extends State<AddProductScreen> {
       'Trousers',
       'Track Pants',
       'Hoodie',
+    ],
+    'Unisex': [
+      'Tshirt',
+      'Oversize Tshirt',
+      'Customizable Tshirt',
+      'Hoodie',
+      'Sweatshirt',
+      'Shorts',
+      'Jacket',
+      'Shoes',
+      'Trousers',
+      'Track Pants',
     ],
   };
 

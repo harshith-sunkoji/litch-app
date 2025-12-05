@@ -53,7 +53,7 @@ class _EditProductScreenState extends State<EditProductScreen> {
   final ImagePicker _picker = ImagePicker();
 
   // Options
-  final List<String> _categories = ['Men', 'Women'];
+  final List<String> _categories = ['Men', 'Women','Unisex'];
 
   final Map<String, List<String>> _subCategories = {
     'Men': [
@@ -89,6 +89,18 @@ class _EditProductScreenState extends State<EditProductScreen> {
       'Trousers',
       'Track Pants',
       'Hoodie',
+    ],
+    'Unisex': [
+      'Tshirt',
+      'Oversize Tshirt',
+      'Customizable Tshirt',
+      'Hoodie',
+      'Sweatshirt',
+      'Shorts',
+      'Jacket',
+      'Shoes',
+      'Trousers',
+      'Track Pants',
     ],
   };
 
@@ -205,11 +217,71 @@ class _EditProductScreenState extends State<EditProductScreen> {
     });
   }
 
-  void _removeExistingImage(int index) {
+Future<void> _removeExistingImage(int index) async {
+  final imageUrl = _existingImages[index];
+
+  // Confirm deletion with user
+  final confirm = await showDialog<bool>(
+  context: context,
+  builder: (context) => AlertDialog(
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.zero, // NO ROUNDED CORNERS
+    ),
+    insetPadding: EdgeInsets.zero, // REDUCE OUTSIDE PADDING
+    titlePadding: const EdgeInsets.fromLTRB(16, 12, 16, 8), // SMALL TITLE PADDING
+    contentPadding: const EdgeInsets.fromLTRB(16, 4, 16, 0), // SMALL CONTENT PADDING
+    actionsPadding: const EdgeInsets.fromLTRB(8, 0, 8, 4), // SMALL ACTION BUTTON PADDING
+
+    title: const Text('Remove image'),
+    content: const Text('Delete this image permanently?'),
+
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(false),
+        child: const Text('Cancel'),
+      ),
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(true),
+        child: const Text(
+          'Delete',
+          style: TextStyle(color: Colors.red),
+        ),
+      ),
+    ],
+  ),
+);
+
+
+  if (confirm != true) return;
+
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(content: Text('Deleting image...')),
+  );
+
+  try {
+    final ref = FirebaseStorage.instance.refFromURL(imageUrl);
+    await ref.delete();
+ await FirebaseFirestore.instance
+        .collection('products')
+        .doc(widget.product.productId)
+        .update({
+      "images": FieldValue.arrayRemove([imageUrl]),
+    });
     setState(() {
       _existingImages.removeAt(index);
     });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('✅ Image deleted from storage')),
+    );
+  } catch (e) {
+    debugPrint('Error deleting image from storage: $e');
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('❌ Failed to delete image: $e')),
+    );
   }
+}
+
 
   Future<Uint8List?> _compressImage(File file) async {
     int quality = 90;
@@ -586,8 +658,8 @@ class _EditProductScreenState extends State<EditProductScreen> {
                               .contains(_selectedSubCategory))
                       ? _selectedSubCategory
                       : null,
-                  decoration: const InputDecoration(
-                    labelText: 'Subcategory',
+                  decoration:  InputDecoration(
+                    labelText: '${widget.product.subCategory??"select sub category"}',
                     border: OutlineInputBorder(),
                   ),
                   items: _selectedCategory == null
