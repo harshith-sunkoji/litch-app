@@ -671,7 +671,7 @@ Future<void> _removeExistingImage(int index) async {
                               ))
                           .toList(),
                   onChanged: (value) => setState(() => _selectedSubCategory = value),
-                  validator: (v) => v == null ? 'Select a subcategory' : null,
+                
                 ),
                   const SizedBox(height: 16),
 
@@ -748,30 +748,24 @@ Future<void> _removeExistingImage(int index) async {
                       color: textColor,
                     ),
                   ),
-                 Wrap(
+               Wrap(
   spacing: 8,
   children: _availableTags.map((tag) {
-    final selected = _selectedTags.any(
-      (t) => t.toLowerCase() == tag.toLowerCase(),
-    );
+    final selected =
+        _selectedTag?.toLowerCase() == tag.toLowerCase();
+
     return ChoiceChip(
       label: Text(tag),
       selected: selected,
       onSelected: (val) {
         setState(() {
-          if (val) {
-            // Add lowercase version for consistency
-            if (!_selectedTags.any((t) => t.toLowerCase() == tag.toLowerCase())) {
-              _selectedTags.add(tag);
-            }
-          } else {
-            _selectedTags.removeWhere((t) => t.toLowerCase() == tag.toLowerCase());
-          }
+          _selectedTag = val ? tag : null;
         });
       },
     );
   }).toList(),
 ),
+
 
                   const SizedBox(height: 16),
 

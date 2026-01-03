@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:litch/controller/orders.dart';
 import 'package:provider/provider.dart';
 
 // Import your own files
@@ -35,6 +36,7 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(
           create: (_) => ProductController()..fetchProducts(),
         ),
+        ChangeNotifierProvider(create: (_) => OrdersProvider()),
       ],
       child: ScreenUtilInit(
         designSize: const Size(375, 812),
