@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
@@ -53,7 +54,7 @@ class _EditProductScreenState extends State<EditProductScreen> {
   final ImagePicker _picker = ImagePicker();
 
   // Options
-  final List<String> _categories = ['Men', 'Women','Unisex'];
+  final List<String> _categories = ['Men', 'Women', 'Unisex'];
 
   final Map<String, List<String>> _subCategories = {
     'Men': [
@@ -173,14 +174,14 @@ class _EditProductScreenState extends State<EditProductScreen> {
     _selectedColor = _toTitleCase(product.color);
     _availability = product.availability;
 
-    _selectedTags =
-        product.tags.map((tag) => _toTitleCase(tag)).toList();
+    _selectedTags = product.tags.map((tag) => _toTitleCase(tag)).toList();
 
     _existingImages.addAll(product.images);
 
     for (var size in _sizes) {
-      _stockControllers[size] =
-          TextEditingController(text: product.sizes[size]?.toString() ?? '');
+      _stockControllers[size] = TextEditingController(
+        text: product.sizes[size]?.toString() ?? '',
+      );
     }
   }
 
@@ -217,71 +218,81 @@ class _EditProductScreenState extends State<EditProductScreen> {
     });
   }
 
-Future<void> _removeExistingImage(int index) async {
-  final imageUrl = _existingImages[index];
+  Future<void> _removeExistingImage(int index) async {
+    final imageUrl = _existingImages[index];
 
-  // Confirm deletion with user
-  final confirm = await showDialog<bool>(
-  context: context,
-  builder: (context) => AlertDialog(
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.zero, // NO ROUNDED CORNERS
-    ),
-    insetPadding: EdgeInsets.zero, // REDUCE OUTSIDE PADDING
-    titlePadding: const EdgeInsets.fromLTRB(16, 12, 16, 8), // SMALL TITLE PADDING
-    contentPadding: const EdgeInsets.fromLTRB(16, 4, 16, 0), // SMALL CONTENT PADDING
-    actionsPadding: const EdgeInsets.fromLTRB(8, 0, 8, 4), // SMALL ACTION BUTTON PADDING
-
-    title: const Text('Remove image'),
-    content: const Text('Delete this image permanently?'),
-
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(false),
-        child: const Text('Cancel'),
-      ),
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(true),
-        child: const Text(
-          'Delete',
-          style: TextStyle(color: Colors.red),
+    // Confirm deletion with user
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.zero, // NO ROUNDED CORNERS
         ),
+        insetPadding: EdgeInsets.zero, // REDUCE OUTSIDE PADDING
+        titlePadding: const EdgeInsets.fromLTRB(
+          16,
+          12,
+          16,
+          8,
+        ), // SMALL TITLE PADDING
+        contentPadding: const EdgeInsets.fromLTRB(
+          16,
+          4,
+          16,
+          0,
+        ), // SMALL CONTENT PADDING
+        actionsPadding: const EdgeInsets.fromLTRB(
+          8,
+          0,
+          8,
+          4,
+        ), // SMALL ACTION BUTTON PADDING
+
+        title: const Text('Remove image'),
+        content: const Text('Delete this image permanently?'),
+
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
+        ],
       ),
-    ],
-  ),
-);
-
-
-  if (confirm != true) return;
-
-  ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(content: Text('Deleting image...')),
-  );
-
-  try {
-    final ref = FirebaseStorage.instance.refFromURL(imageUrl);
-    await ref.delete();
- await FirebaseFirestore.instance
-        .collection('products')
-        .doc(widget.product.productId)
-        .update({
-      "images": FieldValue.arrayRemove([imageUrl]),
-    });
-    setState(() {
-      _existingImages.removeAt(index);
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('✅ Image deleted from storage')),
     );
-  } catch (e) {
-    debugPrint('Error deleting image from storage: $e');
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('❌ Failed to delete image: $e')),
-    );
+
+    if (confirm != true) return;
+
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Deleting image...')));
+
+    try {
+      final ref = FirebaseStorage.instance.refFromURL(imageUrl);
+      await ref.delete();
+      await FirebaseFirestore.instance
+          .collection('products')
+          .doc(widget.product.productId)
+          .update({
+            "images": FieldValue.arrayRemove([imageUrl]),
+          });
+      setState(() {
+        _existingImages.removeAt(index);
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('✅ Image deleted from storage')),
+      );
+    } catch (e) {
+      debugPrint('Error deleting image from storage: $e');
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('❌ Failed to delete image: $e')));
+    }
   }
-}
-
 
   Future<Uint8List?> _compressImage(File file) async {
     int quality = 90;
@@ -298,10 +309,14 @@ Future<void> _removeExistingImage(int index) async {
   }
 
   Future<String> _uploadImageToFirebase(
-      Uint8List imageData, String fileName) async {
+    Uint8List imageData,
+    String fileName,
+  ) async {
     final ref = FirebaseStorage.instance.ref().child(fileName);
-    final uploadTask =
-        await ref.putData(imageData, SettableMetadata(contentType: 'image/jpeg'));
+    final uploadTask = await ref.putData(
+      imageData,
+      SettableMetadata(contentType: 'image/jpeg'),
+    );
     return await uploadTask.ref.getDownloadURL();
   }
 
@@ -310,13 +325,15 @@ Future<void> _removeExistingImage(int index) async {
 
     if (!_formKey.currentState!.validate()) {
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Please fill all required fields')));
+        const SnackBar(content: Text('Please fill all required fields')),
+      );
       return;
     }
 
     if (_existingImages.isEmpty && _newImages.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Please add at least one image')));
+        const SnackBar(content: Text('Please add at least one image')),
+      );
       return;
     }
 
@@ -325,15 +342,14 @@ Future<void> _removeExistingImage(int index) async {
     });
 
     try {
-     
-
       List<String> newImageUrls = [];
       for (int i = 0; i < _newImages.length; i++) {
         final compressed = await _compressImage(_newImages[i]);
         if (compressed == null) continue;
         final url = await _uploadImageToFirebase(
-            compressed,
-            'products/${widget.product.productId}/update_${DateTime.now().millisecondsSinceEpoch}_$i.jpg');
+          compressed,
+          'products/${widget.product.productId}/update_${DateTime.now().millisecondsSinceEpoch}_$i.jpg',
+        );
         newImageUrls.add(url);
       }
 
@@ -370,12 +386,14 @@ Future<void> _removeExistingImage(int index) async {
       await context.read<ProductController>().updateProduct(updatedProduct);
 
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('✅ Product updated successfully!')));
+        const SnackBar(content: Text('✅ Product updated successfully!')),
+      );
 
       Navigator.pop(context);
     } catch (e) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('❌ Error: $e')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('❌ Error: $e')));
     } finally {
       setState(() {
         isUploading = false;
@@ -385,30 +403,34 @@ Future<void> _removeExistingImage(int index) async {
 
   void _showDeleteDialog() {
     showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-              title: const Text('Delete Product'),
-              content: const Text('Are you sure you want to delete this product?'),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-                TextButton(
-                    onPressed: _deleteProduct,
-                    child: const Text('Delete', style: TextStyle(color: Colors.red))),
-              ],
-            ));
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Product'),
+        content: const Text('Are you sure you want to delete this product?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: _deleteProduct,
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _deleteProduct() async {
     try {
-         for (final imageUrl in widget.product.images) {
-      try {
-        final ref = FirebaseStorage.instance.refFromURL(imageUrl);
-        await ref.delete();
-      } catch (e) {
-        debugPrint('Error deleting image $imageUrl: $e');
+      for (final imageUrl in widget.product.images) {
+        try {
+          final ref = FirebaseStorage.instance.refFromURL(imageUrl);
+          await ref.delete();
+        } catch (e) {
+          debugPrint('Error deleting image $imageUrl: $e');
+        }
       }
-    }
 
       await FirebaseFirestore.instance
           .collection('products')
@@ -416,19 +438,21 @@ Future<void> _removeExistingImage(int index) async {
           .delete();
 
       context.read<ProductController>().products.removeWhere(
-            (p) => p.productId == widget.product.productId,
-          );
+        (p) => p.productId == widget.product.productId,
+      );
       context.read<ProductController>().notifyListeners();
 
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('✅ Product deleted successfully!')));
+        const SnackBar(content: Text('✅ Product deleted successfully!')),
+      );
 
       Navigator.pop(context); // Close dialog
       Navigator.pop(context); // Back to products list
     } catch (e) {
       print(e);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('❌ Error deleting product: $e')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('❌ Error deleting product: $e')));
     }
   }
 
@@ -445,7 +469,7 @@ Future<void> _removeExistingImage(int index) async {
             IconButton(
               icon: const Icon(Icons.delete),
               onPressed: _showDeleteDialog,
-            )
+            ),
           ],
         ),
         body: SingleChildScrollView(
@@ -465,7 +489,7 @@ Future<void> _removeExistingImage(int index) async {
                   ),
                 ),
                 const SizedBox(height: 8),
-                
+
                 // Existing Images
                 if (_existingImages.isNotEmpty) ...[
                   Text(
@@ -526,7 +550,7 @@ Future<void> _removeExistingImage(int index) async {
                   ),
                   const SizedBox(height: 16),
                 ],
-                
+
                 // New Images
                 Text(
                   'Add New Images:',
@@ -594,13 +618,21 @@ Future<void> _removeExistingImage(int index) async {
                 // Product Name
                 TextFormField(
                   controller: _nameController,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(
+                      RegExp(r"[a-zA-Z0-9\s\-\_\.\(\)₹]"),
+                    ),
+                  ],
                   decoration: const InputDecoration(
                     labelText: 'Product Name',
                     border: OutlineInputBorder(),
                   ),
-                  validator: (v) => v == null || v.isEmpty ? 'Enter product name' : null,
+                  validator: (v) => v == null || v.trim().isEmpty
+                      ? 'Enter product name'
+                      : null,
                   style: TextStyle(color: textColor),
                 ),
+
                 const SizedBox(height: 16),
                 // MRP
                 TextFormField(
@@ -622,7 +654,8 @@ Future<void> _removeExistingImage(int index) async {
                     labelText: 'Discount (%)',
                     border: OutlineInputBorder(),
                   ),
-                  validator: (v) => v == null || v.isEmpty ? 'Enter discount' : null,
+                  validator: (v) =>
+                      v == null || v.isEmpty ? 'Enter discount' : null,
                   style: TextStyle(color: textColor),
                 ),
                 const SizedBox(height: 16),
@@ -630,13 +663,17 @@ Future<void> _removeExistingImage(int index) async {
                 // Category Dropdown
                 DropdownButtonFormField<String>(
                   dropdownColor: appTheme,
-                  value: _categories.contains(_selectedCategory) ? _selectedCategory : null,
+                  value: _categories.contains(_selectedCategory)
+                      ? _selectedCategory
+                      : null,
                   decoration: const InputDecoration(
                     labelText: 'Category',
                     border: OutlineInputBorder(),
                   ),
                   items: _categories
-                      .map((cat) => DropdownMenuItem(value: cat, child: Text(cat)))
+                      .map(
+                        (cat) => DropdownMenuItem(value: cat, child: Text(cat)),
+                      )
                       .toList(),
                   style: TextStyle(color: textColor),
                   onChanged: (value) {
@@ -653,194 +690,196 @@ Future<void> _removeExistingImage(int index) async {
                 DropdownButtonFormField<String>(
                   dropdownColor: appTheme,
                   style: TextStyle(color: textColor),
-                  value: (_selectedCategory != null &&
-                          _subCategories[_selectedCategory!]!
-                              .contains(_selectedSubCategory))
+                  value:
+                      (_selectedCategory != null &&
+                          _subCategories[_selectedCategory!]!.contains(
+                            _selectedSubCategory,
+                          ))
                       ? _selectedSubCategory
                       : null,
-                  decoration:  InputDecoration(
-                    labelText: '${widget.product.subCategory??"select sub category"}',
+                  decoration: InputDecoration(
+                    labelText:
+                        '${widget.product.subCategory ?? "select sub category"}',
                     border: OutlineInputBorder(),
                   ),
                   items: _selectedCategory == null
                       ? []
                       : _subCategories[_selectedCategory!]!
-                          .map((sub) => DropdownMenuItem(
+                            .map(
+                              (sub) => DropdownMenuItem(
                                 value: sub,
                                 child: Text(sub),
-                              ))
-                          .toList(),
-                  onChanged: (value) => setState(() => _selectedSubCategory = value),
-                
+                              ),
+                            )
+                            .toList(),
+                  onChanged: (value) =>
+                      setState(() => _selectedSubCategory = value),
                 ),
-                  const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-                  // Cloth Type
-                  DropdownButtonFormField<String>(
-                    dropdownColor: appTheme,
-                    style: TextStyle(color: textColor),
-                    value: _selectedClothType,
-                    decoration: const InputDecoration(
-                      labelText: 'Cloth Type',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: _clothTypes
-                        .map(
-                          (type) =>
-                              DropdownMenuItem(value: type, child: Text(type)),
-                        )
-                        .toList(),
-                    validator: (v) =>
-                        v == null || v.isEmpty ? 'select cloth type' : null,
-                    onChanged: (value) =>
-                        setState(() => _selectedClothType = value),
+                // Cloth Type
+                DropdownButtonFormField<String>(
+                  dropdownColor: appTheme,
+                  style: TextStyle(color: textColor),
+                  value: _selectedClothType,
+                  decoration: const InputDecoration(
+                    labelText: 'Cloth Type',
+                    border: OutlineInputBorder(),
                   ),
-                  const SizedBox(height: 16),
+                  items: _clothTypes
+                      .map(
+                        (type) =>
+                            DropdownMenuItem(value: type, child: Text(type)),
+                      )
+                      .toList(),
+                  validator: (v) =>
+                      v == null || v.isEmpty ? 'select cloth type' : null,
+                  onChanged: (value) =>
+                      setState(() => _selectedClothType = value),
+                ),
+                const SizedBox(height: 16),
 
-                  // Color
-                  DropdownButtonFormField<String>(
-                    dropdownColor: appTheme,
-                    style: TextStyle(color: textColor),
-                    value: _selectedColor,
-                    decoration: const InputDecoration(
-                      labelText: 'Color',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: _allColors
-                        .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                        .toList(),
-                    onChanged: (value) =>
-                        setState(() => _selectedColor = value),
-                    validator: (v) =>
-                        v == null || v.isEmpty ? 'select color' : null,
+                // Color
+                DropdownButtonFormField<String>(
+                  dropdownColor: appTheme,
+                  style: TextStyle(color: textColor),
+                  value: _selectedColor,
+                  decoration: const InputDecoration(
+                    labelText: 'Color',
+                    border: OutlineInputBorder(),
                   ),
-                  const SizedBox(height: 16),
+                  items: _allColors
+                      .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                      .toList(),
+                  onChanged: (value) => setState(() => _selectedColor = value),
+                  validator: (v) =>
+                      v == null || v.isEmpty ? 'select color' : null,
+                ),
+                const SizedBox(height: 16),
 
-                  // Availability
-                  DropdownButtonFormField<String>(
-                    dropdownColor: appTheme,
-                    style: TextStyle(color: textColor),
-                    value: _availability,
-                    decoration: const InputDecoration(
-                      labelText: 'Availability',
-                      border: OutlineInputBorder(),
+                // Availability
+                DropdownButtonFormField<String>(
+                  dropdownColor: appTheme,
+                  style: TextStyle(color: textColor),
+                  value: _availability,
+                  decoration: const InputDecoration(
+                    labelText: 'Availability',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'In Stock',
+                      child: Text('In Stock'),
                     ),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'In Stock',
-                        child: Text('In Stock'),
+                    DropdownMenuItem(
+                      value: 'Out of Stock',
+                      child: Text('Out of Stock'),
+                    ),
+                  ],
+                  onChanged: (v) => setState(() => _availability = v),
+                ),
+                const SizedBox(height: 16),
+
+                // Tags
+                Text(
+                  'Tags / Features',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: textColor,
+                  ),
+                ),
+                Wrap(
+                  spacing: 8,
+                  children: _availableTags.map((tag) {
+                    final selected =
+                        _selectedTag?.toLowerCase() == tag.toLowerCase();
+
+                    return ChoiceChip(
+                      label: Text(tag),
+                      selected: selected,
+                      onSelected: (val) {
+                        setState(() {
+                          _selectedTag = val ? tag : null;
+                        });
+                      },
+                    );
+                  }).toList(),
+                ),
+
+                const SizedBox(height: 16),
+
+                // Stock by Size
+                Text(
+                  'Stock by Size',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: textColor,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                GridView.count(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  childAspectRatio: 3.5,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  children: _sizes.map((size) {
+                    return TextFormField(
+                      controller: _stockControllers[size],
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: 'Size $size Stock',
+                        border: const OutlineInputBorder(),
                       ),
-                      DropdownMenuItem(
-                        value: 'Out of Stock',
-                        child: Text('Out of Stock'),
-                      ),
-                    ],
-                    onChanged: (v) => setState(() => _availability = v),
-                  ),
-                  const SizedBox(height: 16),
+                      validator: (v) =>
+                          v == null || v.isEmpty ? 'Enter stock' : null,
+                      style: TextStyle(color: textColor),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 16),
 
-                  // Tags
-                  Text(
-                    'Tags / Features',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                      color: textColor,
+                // Description
+                TextFormField(
+                  controller: _descriptionController,
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                    labelText: 'Description',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (v) =>
+                      v == null || v.isEmpty ? 'Enter description' : null,
+                  style: TextStyle(color: textColor),
+                ),
+                const SizedBox(height: 30),
+
+                // Update Button
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: isUploading ? null : _updateProduct,
+                    icon: Icon(Icons.save, color: black),
+                    label: Text(
+                      isUploading ? "Updating..." : 'Update Product',
+                      style: TextStyle(color: black),
                     ),
-                  ),
-               Wrap(
-  spacing: 8,
-  children: _availableTags.map((tag) {
-    final selected =
-        _selectedTag?.toLowerCase() == tag.toLowerCase();
-
-    return ChoiceChip(
-      label: Text(tag),
-      selected: selected,
-      onSelected: (val) {
-        setState(() {
-          _selectedTag = val ? tag : null;
-        });
-      },
-    );
-  }).toList(),
-),
-
-
-                  const SizedBox(height: 16),
-
-                  // Stock by Size
-                  Text(
-                    'Stock by Size',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                      color: textColor,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  GridView.count(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: 10,
-                    childAspectRatio: 3.5,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    children: _sizes.map((size) {
-                      return TextFormField(
-                        controller: _stockControllers[size],
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(
-                          labelText: 'Size $size Stock',
-                          border: const OutlineInputBorder(),
-                        ),
-                        validator: (v) =>
-                            v == null || v.isEmpty ? 'Enter stock' : null,
-                        style: TextStyle(color: textColor),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Description
-                  TextFormField(
-                    controller: _descriptionController,
-                    maxLines: 4,
-                    decoration: const InputDecoration(
-                      labelText: 'Description',
-                      border: OutlineInputBorder(),
-                    ),
-                    validator: (v) =>
-                        v == null || v.isEmpty ? 'Enter description' : null,
-                    style: TextStyle(color: textColor),
-                  ),
-                  const SizedBox(height: 30),
-
-                  // Update Button
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: isUploading ? null : _updateProduct,
-                      icon: Icon(Icons.save, color: black),
-                      label: Text(
-                        isUploading ? "Updating..." : 'Update Product',
-                        style: TextStyle(color: black),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: buttonTheme,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: buttonTheme,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
-      );
-   
+      ),
+    );
   }
 }

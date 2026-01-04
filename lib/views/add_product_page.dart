@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
@@ -49,7 +50,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
   final ImagePicker _picker = ImagePicker();
 
   // Options
-  final List<String> _categories = ['Men', 'Women','Unisex'];
+  final List<String> _categories = ['Men', 'Women', 'Unisex'];
 
   final Map<String, List<String>> _subCategories = {
     'Men': [
@@ -200,40 +201,41 @@ class _AddProductScreenState extends State<AddProductScreen> {
     );
     return await uploadTask.ref.getDownloadURL();
   }
-bool isUploading=false;
+
+  bool isUploading = false;
   Future<void> _saveProduct() async {
-    if(isUploading)return;
+    if (isUploading) return;
     setState(() {
-      isUploading=true;
+      isUploading = true;
     });
-      if (!_formKey.currentState!.validate()) {
-    setState(() {
-      isUploading = false;
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Please fill all required fields')),
-    );
-    return;
-  }
+    if (!_formKey.currentState!.validate()) {
+      setState(() {
+        isUploading = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please fill all required fields')),
+      );
+      return;
+    }
     if (_formKey.currentState!.validate()) {
       if (_selectedImages.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Please add at least one image')),
         );
         setState(() {
-          isUploading=false;
+          isUploading = false;
         });
         return;
       }
-if(_selectedImages.length<1){
+      if (_selectedImages.length < 1) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Please add at least one image')),
         );
         setState(() {
-          isUploading=false;
+          isUploading = false;
         });
         return;
-}
+      }
       try {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Uploading product... Please wait')),
@@ -289,25 +291,25 @@ if(_selectedImages.length<1){
               'tags': _selectedTags.map((e) => e.toLowerCase()).toList(),
               'createdAt': Timestamp.now(),
             });
-            final newProduct = Product(
-  productId: productId,
-  name: _nameController.text.trim(),
-  mrp: mrp,
-  discountPercent: discountPercent,
-  category: _selectedCategory,
-  subCategory: _selectedSubCategory,
-  clothType: _selectedClothType,
-  color: _selectedColor,
-  availability: _availability ?? 'In Stock',
-  description: _descriptionController.text.trim(),
-  sizes: sizeStock,
-  rating: 0.0,
-  images: imageUrls,
-  tags: _selectedTags,
-  createdAt: Timestamp.now(),
-);
-final ProductController productController = ProductController();
-productController.addProduct(newProduct);
+        final newProduct = Product(
+          productId: productId,
+          name: _nameController.text.trim(),
+          mrp: mrp,
+          discountPercent: discountPercent,
+          category: _selectedCategory,
+          subCategory: _selectedSubCategory,
+          clothType: _selectedClothType,
+          color: _selectedColor,
+          availability: _availability ?? 'In Stock',
+          description: _descriptionController.text.trim(),
+          sizes: sizeStock,
+          rating: 0.0,
+          images: imageUrls,
+          tags: _selectedTags,
+          createdAt: Timestamp.now(),
+        );
+        final ProductController productController = ProductController();
+        productController.addProduct(newProduct);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('✅ Product added successfully!')),
         );
@@ -323,17 +325,16 @@ productController.addProduct(newProduct);
           _selectedTags.clear();
           _stockControllers.forEach((key, controller) => controller.clear());
         });
-         setState(() {
-          isUploading=false;
+        setState(() {
+          isUploading = false;
         });
         Navigator.pop(context);
-
       } catch (e) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('❌ Error: $e')));
         setState(() {
-          isUploading=false;
+          isUploading = false;
         });
       }
     }
@@ -428,14 +429,21 @@ productController.addProduct(newProduct);
                   // Product Name
                   TextFormField(
                     controller: _nameController,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(
+                        RegExp(r"[a-zA-Z0-9\s\-\_\.\(\)₹]"),
+                      ),
+                    ],
                     decoration: const InputDecoration(
                       labelText: 'Product Name',
                       border: OutlineInputBorder(),
                     ),
-                    validator: (v) =>
-                        v == null || v.isEmpty ? 'Enter product name' : null,
+                    validator: (v) => v == null || v.trim().isEmpty
+                        ? 'Enter product name'
+                        : null,
                     style: TextStyle(color: textColor),
                   ),
+
                   const SizedBox(height: 16),
 
                   // MRP
@@ -468,7 +476,7 @@ productController.addProduct(newProduct);
 
                   // Category
                   DropdownButtonFormField<String>(
-                        dropdownColor: appTheme,
+                    dropdownColor: appTheme,
                     value: _selectedCategory,
                     decoration: const InputDecoration(
                       labelText: 'Category',
@@ -494,7 +502,7 @@ productController.addProduct(newProduct);
 
                   // Subcategory
                   DropdownButtonFormField<String>(
-                        dropdownColor: appTheme,
+                    dropdownColor: appTheme,
                     style: TextStyle(color: textColor),
                     value: _selectedSubCategory,
                     decoration: const InputDecoration(
@@ -519,7 +527,7 @@ productController.addProduct(newProduct);
 
                   // Cloth Type
                   DropdownButtonFormField<String>(
-                        dropdownColor: appTheme,
+                    dropdownColor: appTheme,
                     style: TextStyle(color: textColor),
                     value: _selectedClothType,
                     decoration: const InputDecoration(
@@ -532,7 +540,7 @@ productController.addProduct(newProduct);
                               DropdownMenuItem(value: type, child: Text(type)),
                         )
                         .toList(),
-                                 validator: (v) =>
+                    validator: (v) =>
                         v == null || v.isEmpty ? 'select cloth type' : null,
                     onChanged: (value) =>
                         setState(() => _selectedClothType = value),
@@ -541,7 +549,7 @@ productController.addProduct(newProduct);
 
                   // Color
                   DropdownButtonFormField<String>(
-                        dropdownColor: appTheme,
+                    dropdownColor: appTheme,
                     style: TextStyle(color: textColor),
                     value: _selectedColor,
                     decoration: const InputDecoration(
@@ -553,7 +561,7 @@ productController.addProduct(newProduct);
                         .toList(),
                     onChanged: (value) =>
                         setState(() => _selectedColor = value),
-                                 validator: (v) =>
+                    validator: (v) =>
                         v == null || v.isEmpty ? 'select color' : null,
                   ),
                   const SizedBox(height: 16),
@@ -635,8 +643,8 @@ productController.addProduct(newProduct);
                           labelText: 'Size $size Stock',
                           border: const OutlineInputBorder(),
                         ),
-                                 validator: (v) =>
-                        v == null || v.isEmpty ? 'Enter stock' : null,
+                        validator: (v) =>
+                            v == null || v.isEmpty ? 'Enter stock' : null,
                         style: TextStyle(color: textColor),
                       );
                     }).toList(),
@@ -647,14 +655,21 @@ productController.addProduct(newProduct);
                   TextFormField(
                     controller: _descriptionController,
                     maxLines: 4,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(
+                        RegExp(r"[a-zA-Z0-9\s\-\_\.\,\(\)₹]"),
+                      ),
+                    ],
                     decoration: const InputDecoration(
                       labelText: 'Description',
                       border: OutlineInputBorder(),
                     ),
-                    validator: (v) =>
-                        v == null || v.isEmpty ? 'Enter description' : null,
+                    validator: (v) => v == null || v.trim().isEmpty
+                        ? 'Enter description'
+                        : null,
                     style: TextStyle(color: textColor),
                   ),
+
                   const SizedBox(height: 30),
 
                   // Save Button
@@ -664,8 +679,11 @@ productController.addProduct(newProduct);
                       onPressed: () async {
                         await _saveProduct();
                       },
-                      icon:  Icon(Icons.save,color: black,),
-                      label:  Text(isUploading?"Please wait...": 'Add Product',style: TextStyle(color: black),),
+                      icon: Icon(Icons.save, color: black),
+                      label: Text(
+                        isUploading ? "Please wait..." : 'Add Product',
+                        style: TextStyle(color: black),
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: buttonTheme,
                         padding: const EdgeInsets.symmetric(vertical: 14),
