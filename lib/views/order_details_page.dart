@@ -8,6 +8,7 @@ import 'package:litch/controller/orders.dart';
 import 'package:litch/models/main_order_model.dart';
 import 'package:litch/views/order_pdf_preview_page.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 // import 'package:cloud_firestore/cloud_firestore.dart';
 
 class OrderDetailsPage extends StatefulWidget {
@@ -21,10 +22,11 @@ class OrderDetailsPage extends StatefulWidget {
 class _OrderDetailsPageState extends State<OrderDetailsPage> {
   late String _selectedStatus;
 
-  final List<String> _orderStatuses = [
+  final List<String> orderStatuses = [
     'shipped',
     'delivered',
     'returned',
+    'return initiated',
     'cancelled',
   ];
   final TextEditingController _trackingIdController = TextEditingController();
@@ -48,6 +50,8 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
         return Colors.blue;
       case 'returned':
         return Colors.purple;
+      case 'return initiated':
+        return Colors.orange;
       case 'cancelled':
         return Colors.red;
       default:
@@ -337,13 +341,13 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
                               Icons.arrow_drop_down,
                               color: Colors.white,
                             ),
-                            items: _orderStatuses.map((status) {
+                            items: orderStatuses.map((status) {
                               return DropdownMenuItem(
                                 value: status,
                                 child: Text(
                                   status.toUpperCase(),
                                   style: TextStyle(
-                                    color: _statusColor(status),
+                                    color: Colors.white,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -364,27 +368,33 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
 
                       /// 🚚 Tracking ID
                       if (localStatus == 'shipped' ||
-                          localStatus == 'returned') ...[
+                          localStatus == 'returned' ||
+                          localStatus == 'return initiated') ...[
                         SizedBox(height: 14.h),
-                        Text(
-                          "Tracking ID",
-                          style: TextStyle(color: Colors.grey, fontSize: 12.sp),
-                        ),
-                        SizedBox(height: 6.h),
-                        TextField(
-                          controller: localTrackingController,
-                          style: const TextStyle(color: Colors.white),
-                          decoration: InputDecoration(
-                            hintText: "Enter tracking number",
-                            hintStyle: const TextStyle(color: Colors.white54),
-                            filled: true,
-                            fillColor: appTheme,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10.r),
-                              borderSide: BorderSide.none,
+                        if (localStatus != "returned")
+                          Text(
+                            "Tracking ID",
+                            style: TextStyle(
+                              color: Colors.grey,
+                              fontSize: 12.sp,
                             ),
                           ),
-                        ),
+                        SizedBox(height: 6.h),
+                        if (localStatus != "returned")
+                          TextField(
+                            controller: localTrackingController,
+                            style: const TextStyle(color: Colors.white),
+                            decoration: InputDecoration(
+                              hintText: "Enter tracking number",
+                              hintStyle: const TextStyle(color: Colors.white54),
+                              filled: true,
+                              fillColor: appTheme,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10.r),
+                                borderSide: BorderSide.none,
+                              ),
+                            ),
+                          ),
 
                         if (localStatus == 'returned') ...[
                           SizedBox(height: 20.h),
@@ -433,7 +443,7 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
                               ),
                               onPressed: () async {
                                 if ((localStatus == 'shipped' ||
-                                        localStatus == 'returned') &&
+                                        localStatus == 'return initiated') &&
                                     localTrackingController.text
                                         .trim()
                                         .isEmpty) {
@@ -447,7 +457,7 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
                                 final updateData = {
                                   'status': localStatus,
                                   if (localStatus == 'shipped' ||
-                                      localStatus == "returned")
+                                      localStatus == "return initiated")
                                     'trackingId': localTrackingController.text
                                         .trim(),
                                   if (localStatus == "returned")
@@ -487,6 +497,16 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
                                   _trackingIdController.text =
                                       localTrackingController.text;
                                 });
+
+                                await _sendOrderUpdateEmail(
+                                  widget.order,
+                                  localStatus,
+                                  localTrackingController.text.trim(),
+                                  localStatus == 'returned'
+                                      ? walletAmountController.text.trim()
+                                      : null,
+                                  widget.order.email,
+                                );
 
                                 Navigator.pop(context);
                               },
@@ -530,5 +550,95 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
         ],
       ),
     );
+  }
+
+  Future<void> _sendOrderUpdateEmail(
+    OrderModel order,
+    String status,
+    String? trackingId,
+    String? refundAmount,
+    String email,
+  ) async {
+    try {
+      if (email.isEmpty) return;
+
+      final String subject =
+          "Order Update: #${order.id} (${status.toUpperCase()})";
+
+      final StringBuffer body = StringBuffer();
+
+      body.writeln("Dear ${order.address.name},");
+      body.writeln("");
+      body.writeln(
+        "We would like to inform you that the status of your order has been updated.",
+      );
+      body.writeln("");
+      body.writeln("Order Details");
+      body.writeln("----------------------------");
+      body.writeln("Order ID   : ${order.id}");
+      body.writeln("Status     : ${status.toUpperCase()}");
+      body.writeln(
+        "Order Date : ${order.createdAt.day}/${order.createdAt.month}/${order.createdAt.year}",
+      );
+      body.writeln("");
+
+      if (status.toLowerCase() == 'shipped' &&
+          trackingId != null &&
+          trackingId.isNotEmpty) {
+        body.writeln("Shipping Information");
+        body.writeln("----------------------------");
+        body.writeln("Tracking ID : $trackingId");
+        body.writeln("You can use this tracking ID to follow your shipment.");
+        body.writeln("");
+      }
+
+      if (status.toLowerCase() == 'returned' &&
+          refundAmount != null &&
+          refundAmount.isNotEmpty) {
+        body.writeln("Refund Information");
+        body.writeln("----------------------------");
+        body.writeln("Refund Amount : ₹$refundAmount");
+        body.writeln(
+          "The refund has been successfully credited to your wallet.",
+        );
+        body.writeln("");
+      }
+
+      body.writeln("Need Help?");
+      body.writeln("----------------------------");
+      body.writeln(
+        "If you have any questions or concerns, feel free to contact our support team.",
+      );
+      body.writeln("");
+      body.writeln("Thank you for shopping with us.");
+      body.writeln("We look forward to serving you again!");
+      body.writeln("");
+      body.writeln("Best regards,");
+      body.writeln("Litch Support Team");
+
+      final Uri emailUri = Uri(
+        scheme: 'mailto',
+        path: email,
+        query: _encodeQueryParameters({
+          'subject': subject,
+          'body': body.toString(),
+        }),
+      );
+
+      if (await canLaunchUrl(emailUri)) {
+        await launchUrl(emailUri);
+      }
+    } catch (e) {
+      debugPrint("Email launch error: $e");
+    }
+  }
+
+  String? _encodeQueryParameters(Map<String, String> params) {
+    return params.entries
+        .map(
+          (MapEntry<String, String> e) =>
+              '${Uri.encodeComponent(e.key)}=${Uri.encodeComponent(e.value)}',
+        )
+        .join('&');
   }
 }

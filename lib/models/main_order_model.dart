@@ -10,9 +10,11 @@ class OrderModel {
   final AddressModel address;
   final List<OrderItemModel> items;
   String trackingId;
+  final String email;
 
   OrderModel({
     required this.id,
+    required this.email,
     required this.userId,
     required this.status,
     required this.subtotal,
@@ -26,6 +28,7 @@ class OrderModel {
   factory OrderModel.fromMap(Map<String, dynamic> map) {
     return OrderModel(
       id: map['id'] ?? '',
+      email: map['email'] ?? '',
       trackingId:map['trackingId']??'',
       userId: map['userId'] ?? '',
       status: map['status'] ?? '',
@@ -48,6 +51,8 @@ class OrderModel {
       'status': status,
       'subtotal': subtotal,
       'hasRated': hasRated,
+      'email': email,
+      'trackingId': trackingId,
       'createdAt': createdAt.toIso8601String(),
       'createdAtMillis': createdAt.millisecondsSinceEpoch,
       'address': address.toMap(),
