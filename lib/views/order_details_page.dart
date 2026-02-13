@@ -251,6 +251,99 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
 
                 SizedBox(height: 20.h),
 
+                /// 🔹 Coupons
+                if (widget.order.coupons.isNotEmpty) ...[
+                  SectionCard(
+                    title: "Applied Coupons",
+                    child: Column(
+                      children: widget.order.coupons.entries.map((entry) {
+                        return Container(
+                          margin: EdgeInsets.only(bottom: 8.h),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 10.w,
+                            vertical: 8.h,
+                          ),
+                          decoration: BoxDecoration(
+                            color: appTheme,
+                            borderRadius: BorderRadius.circular(8.r),
+                            border: Border.all(color: Colors.white10),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    entry.key,
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13.sp,
+                                    ),
+                                  ),
+                                  Text(
+                                    "₹${entry.value}",
+                                    style: TextStyle(
+                                      color: Colors.green,
+                                      fontSize: 12.sp,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.delete_outline,
+                                  color: Colors.red,
+                                  size: 20,
+                                ),
+                                onPressed: () async {
+                                  try {
+                                    // Delete from Firestore
+                                    await FirebaseFirestore.instance
+                                        .collection('users')
+                                        .doc(widget.order.userId)
+                                        .update({
+                                          'coupons.${entry.key}':
+                                              FieldValue.delete(),
+                                        });
+
+                                    await FirebaseFirestore.instance
+                                        .collection('orders')
+                                        .doc(widget.order.id)
+                                        .update({
+                                          'coupons.${entry.key}':
+                                              FieldValue.delete(),
+                                        });
+
+                                    // Update local state
+                                    widget.order.coupons.remove(entry.key);
+                                    // Update parent widget state as well
+                                    setState(() {});
+
+                                    showTopOverlay(
+                                      context,
+                                      "Coupon deleted successfully",
+                                    );
+                                  } catch (e) {
+                                    showTopOverlay(
+                                      context,
+                                      "Failed to delete coupon: $e",
+                                    );
+                                  }
+                                },
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                  SizedBox(height: 20.h),
+                ],
+
                 /// 🔹 Admin Action
                 SizedBox(
                   width: double.infinity,
@@ -266,11 +359,141 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
                     ),
                   ),
                 ),
+
+                SizedBox(height: 12.h),
+
+                SizedBox(
+                  width: double.infinity,
+                  height: 46.h,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: buttonTheme,
+                    ),
+                    onPressed: () => _showGiveCouponDialog(context),
+                    child: Text(
+                      "Give Coupon",
+                      style: TextStyle(fontSize: 14.sp, color: black),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+
+  void _showGiveCouponDialog(BuildContext context) {
+    final TextEditingController nameController = TextEditingController();
+    final TextEditingController amountController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              backgroundColor: black,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16.r),
+              ),
+              title: Text(
+                "Give Coupon",
+                style: TextStyle(color: Colors.white, fontSize: 16.sp),
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: nameController,
+                    style: const TextStyle(color: Colors.white),
+                    decoration: InputDecoration(
+                      hintText: "Coupon Name",
+                      hintStyle: TextStyle(color: Colors.grey),
+                      filled: true,
+                      fillColor: appTheme,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10.r),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: 12.h),
+                  TextField(
+                    controller: amountController,
+                    keyboardType: TextInputType.number,
+                    style: const TextStyle(color: Colors.white),
+                    decoration: InputDecoration(
+                      hintText: "Amount",
+                      hintStyle: TextStyle(color: Colors.grey),
+                      filled: true,
+                      fillColor: appTheme,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10.r),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text(
+                    "Cancel",
+                    style: TextStyle(color: Colors.white),
+                  ),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(backgroundColor: buttonTheme),
+                  onPressed: () async {
+                    final name = nameController.text.trim();
+                    final amount = int.tryParse(amountController.text.trim());
+
+                    if (name.isEmpty || amount == null) {
+                      showTopOverlay(context, "Please enter valid details");
+                      return;
+                    }
+
+                    try {
+                      final couponCode = name.toUpperCase();
+
+                      await FirebaseFirestore.instance
+                          .collection('users')
+                          .doc(widget.order.userId)
+                          .update({'coupons.$couponCode': amount});
+
+                      await FirebaseFirestore.instance
+                          .collection('orders')
+                          .doc(widget.order.id)
+                          .update({'coupons.$couponCode': amount});
+
+                      // Update local state
+                      setDialogState(() {
+                        widget.order.coupons[couponCode] = amount;
+                      });
+                      setState(() {});
+
+                      nameController.clear();
+                      amountController.clear();
+                      Navigator.pop(context);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text("Coupon sent successfully!")),
+                      );
+                    } catch (e) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text("Failed to send coupon: $e")),
+                      );
+                    }
+                  },
+                  child: Text("Submit", style: TextStyle(color: black)),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 
@@ -471,7 +694,13 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
                                   _trackingIdController.text =
                                       localTrackingController.text;
                                 });
-                                await sendOrderUpdateEmail(widget.order,localStatus,_trackingIdController.text,walletAmountController.text,widget.order.email);
+                                await sendOrderUpdateEmail(
+                                  widget.order,
+                                  localStatus,
+                                  _trackingIdController.text,
+                                  walletAmountController.text,
+                                  widget.order.email,
+                                );
 
                                 Navigator.pop(context);
                               },
@@ -493,8 +722,6 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
       },
     );
   }
-
-  /// ================= HELPERS =================
 
   Widget _infoRow(String label, String value) {
     return Padding(

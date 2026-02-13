@@ -15,6 +15,7 @@ class OrderModel {
   final String paymentMethod;
   String trackingId;
   final String email;
+  final Map<String, dynamic> coupons;
 
   OrderModel({
     required this.id,
@@ -28,6 +29,7 @@ class OrderModel {
     required this.items,
     required this.paymentMethod,
     required this.trackingId,
+    required this.coupons,
   });
 
   factory OrderModel.fromMap(Map<String, dynamic> map) {
@@ -47,6 +49,7 @@ class OrderModel {
           .map((e) => OrderItemModel.fromMap(e))
           .toList(),
       paymentMethod: map['paymentMethod'] ?? '',
+      coupons: map['coupons'] ?? {},
     );
   }
 
@@ -64,6 +67,7 @@ class OrderModel {
       'address': address.toMap(),
       'items': items.map((e) => e.toMap()).toList(),
       'paymentMethod': paymentMethod,
+      'coupons': coupons,
     };
   }
 }
