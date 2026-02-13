@@ -15,6 +15,29 @@ class OrdersProvider extends ChangeNotifier {
   bool get loading => _loading;
   bool get hasMore => _hasMore;
 
+  String _filterStatus = 'All';
+  final List<String> filterOptions = [
+    'All',
+    'placed',
+    'shipped',
+    'delivered',
+    'cancelled',
+    'return',
+    'return initiated',
+    'returned',
+    'replacement',
+    'replacement initiated',
+  ];
+
+  String get filterStatus => _filterStatus;
+
+  void setFilterStatus(String status) {
+    if (_filterStatus == status) return;
+    _filterStatus = status;
+    clear();
+    fetchOrders();
+  }
+
   /// 🔹 Initial fetch
   Future<void> fetchOrders() async {
     if (_loading) return;
@@ -23,8 +46,13 @@ class OrdersProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final snapshot = await _firestore
-          .collection('orders')
+      Query query = _firestore.collection('orders');
+
+      if (_filterStatus != 'All') {
+        query = query.where('status', isEqualTo: _filterStatus);
+      }
+
+      final snapshot = await query
           .orderBy('createdAt', descending: true)
           .limit(5)
           .get();
@@ -34,7 +62,7 @@ class OrdersProvider extends ChangeNotifier {
       }
 
       _orders = snapshot.docs
-          .map((doc) => OrderModel.fromMap(doc.data()))
+          .map((doc) => OrderModel.fromMap(doc.data() as Map<String, dynamic>))
           .toList();
 
       _hasMore = snapshot.docs.length == 5;
@@ -54,8 +82,13 @@ class OrdersProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final snapshot = await _firestore
-          .collection('orders')
+      Query query = _firestore.collection('orders');
+
+      if (_filterStatus != 'All') {
+        query = query.where('status', isEqualTo: _filterStatus);
+      }
+
+      final snapshot = await query
           .orderBy('createdAt', descending: true)
           .startAfterDocument(_lastDoc!)
           .limit(5)
@@ -66,7 +99,7 @@ class OrdersProvider extends ChangeNotifier {
       }
 
       final newOrders = snapshot.docs
-          .map((doc) => OrderModel.fromMap(doc.data()))
+          .map((doc) => OrderModel.fromMap(doc.data() as Map<String, dynamic>))
           .toList();
 
       _orders.addAll(newOrders);
@@ -86,11 +119,13 @@ class OrdersProvider extends ChangeNotifier {
     _hasMore = true;
     notifyListeners();
   }
+
   void updateStatusInList(String orderId, String newStatus, String trackingId) {
     final index = _orders.indexWhere((order) => order.id == orderId);
     if (index != -1) {
       _orders[index].status = newStatus;
       _orders[index].trackingId = trackingId;
       notifyListeners();
-    }}
+    }
+  }
 }

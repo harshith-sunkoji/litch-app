@@ -21,17 +21,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   // Screens for bottom navigation
   final List<Widget> _screens = [
-    const AnalyticsScreen(),
+   const AnalyticsScreen(),
     const OrdersScreen(),
     const ProductsScreen(),
   ];
 
   // Titles for AppBar
-  final List<String> _titles = [
-    'Analytics',
-    'Orders',
-    'Products',
-  ];
+  final List<String> _titles = ['Analytics', 'Orders', 'Products'];
 
   @override
   Widget build(BuildContext context) {
@@ -49,64 +45,76 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
             backgroundColor: buttonTheme,
             actions: [
-             IconButton(
-        icon: Icon(Icons.logout, color: Colors.white, size: 25.sp),
-        onPressed: () async {
-      final shouldLogout = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          backgroundColor: appTheme,
-          title:  Text('Confirm Logout', style: TextStyle(fontSize: 18.sp,color: Colors.white)),
-          content:  Text('Are you sure you want to logout?', style: TextStyle(fontSize: 16.sp,color: Colors.white)),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false), // Cancel
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, true), // Confirm
-              child: const Text('Logout', style: TextStyle(color: Colors.red)),
-            ),
-          ],
-        ),
-      );
-      
-      if (shouldLogout == true) {
-        await authService.signOut();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              "Logged out successfully",
-              style: TextStyle(fontSize: 16.sp),
-            ),
-          ),
-        );
-      }
-        },
-      ),
-      
+              IconButton(
+                icon: Icon(Icons.logout, color: Colors.white, size: 25.sp),
+                onPressed: () async {
+                  final shouldLogout = await showDialog<bool>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      backgroundColor: appTheme,
+                      title: Text(
+                        'Confirm Logout',
+                        style: TextStyle(fontSize: 18.sp, color: Colors.white),
+                      ),
+                      content: Text(
+                        'Are you sure you want to logout?',
+                        style: TextStyle(fontSize: 16.sp, color: Colors.white),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () =>
+                              Navigator.pop(context, false), // Cancel
+                          child: const Text('Cancel'),
+                        ),
+                        TextButton(
+                          onPressed: () =>
+                              Navigator.pop(context, true), // Confirm
+                          child: const Text(
+                            'Logout',
+                            style: TextStyle(color: Colors.red),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+
+                  if (shouldLogout == true) {
+                    await authService.signOut();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          "Logged out successfully",
+                          style: TextStyle(fontSize: 16.sp),
+                        ),
+                      ),
+                    );
+                  }
+                },
+              ),
             ],
           ),
           body: _screens[_currentIndex], // Display current screen
-          floatingActionButton: _currentIndex == 2 // Only show on Products tab
+          floatingActionButton:
+              _currentIndex ==
+                  2 // Only show on Products tab
               ? FloatingActionButton(
-        onPressed: () {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => const AddProductScreen(),
-        ),
-      );
-        },
-        backgroundColor: Colors.tealAccent[700], // Vibrant color for dark theme
-        foregroundColor: Colors.black, // Icon & text color
-        elevation: 6,
-        shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(16),
-        ),
-        child: Icon(Icons.add)
-      )
-      
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const AddProductScreen(),
+                      ),
+                    );
+                  },
+                  backgroundColor:
+                      Colors.tealAccent[700], // Vibrant color for dark theme
+                  foregroundColor: Colors.black, // Icon & text color
+                  elevation: 6,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Icon(Icons.add),
+                )
               : null,
           bottomNavigationBar: BottomNavigationBar(
             currentIndex: _currentIndex,

@@ -270,28 +270,21 @@ class _EditProductScreenState extends State<EditProductScreen> {
       context,
     ).showSnackBar(const SnackBar(content: Text('Deleting image...')));
 
-    try {
-      final ref = FirebaseStorage.instance.refFromURL(imageUrl);
-      await ref.delete();
-      await FirebaseFirestore.instance
-          .collection('products')
-          .doc(widget.product.productId)
-          .update({
-            "images": FieldValue.arrayRemove([imageUrl]),
-          });
-      setState(() {
-        _existingImages.removeAt(index);
-      });
+    final ref = FirebaseStorage.instance.refFromURL(imageUrl);
+    await ref.delete();
+    await FirebaseFirestore.instance
+        .collection('products')
+        .doc(widget.product.productId)
+        .update({
+          "images": FieldValue.arrayRemove([imageUrl]),
+        });
+    setState(() {
+      _existingImages.removeAt(index);
+    });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('✅ Image deleted from storage')),
-      );
-    } catch (e) {
-      debugPrint('Error deleting image from storage: $e');
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('❌ Failed to delete image: $e')));
-    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('✅ Image deleted from storage')),
+    );
   }
 
   Future<Uint8List?> _compressImage(File file) async {
@@ -427,20 +420,28 @@ class _EditProductScreenState extends State<EditProductScreen> {
         try {
           final ref = FirebaseStorage.instance.refFromURL(imageUrl);
           await ref.delete();
-        } catch (e) {
-          debugPrint('Error deleting image $imageUrl: $e');
+        } on FirebaseException catch (e) {
+          if (e.code == 'object-not-found') {
+            // Image already deleted or doesn't exist — ignore
+            debugPrint('Image not found, skipping: $imageUrl');
+          } else {
+            rethrow; // real error → stop execution
+          }
         }
       }
 
+      // ✅ Always delete Firestore document
       await FirebaseFirestore.instance
           .collection('products')
           .doc(widget.product.productId)
           .delete();
 
-      context.read<ProductController>().products.removeWhere(
+      // ✅ Update local state
+      final controller = context.read<ProductController>();
+      controller.products.removeWhere(
         (p) => p.productId == widget.product.productId,
       );
-      context.read<ProductController>().notifyListeners();
+      controller.notifyListeners();
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('✅ Product deleted successfully!')),
@@ -449,10 +450,10 @@ class _EditProductScreenState extends State<EditProductScreen> {
       Navigator.pop(context); // Close dialog
       Navigator.pop(context); // Back to products list
     } catch (e) {
-      print(e);
+      debugPrint('Delete failed: $e');
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('❌ Error deleting product: $e')));
+      ).showSnackBar(SnackBar(content: Text('❌ Error deleting product')));
     }
   }
 

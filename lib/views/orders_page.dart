@@ -48,50 +48,115 @@ class _OrdersScreenState extends State<OrdersScreen> {
       backgroundColor: appTheme,
       body: Consumer<OrdersProvider>(
         builder: (context, provider, _) {
-          if (provider.loading && provider.orders.isEmpty) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          if (provider.orders.isEmpty) {
-            return Center(
-              child: Text(
-                "No orders found",
-                style: TextStyle(fontSize: 14.sp, color: Colors.white),
+          return Column(
+            children: [
+              Container(
+                padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 10.h),
+                color: black,
+                child: Row(
+                  children: [
+                    Text(
+                      "Filter by Status:",
+                      style: TextStyle(color: Colors.white, fontSize: 14.sp),
+                    ),
+                    SizedBox(width: 10.w),
+                    Expanded(
+                      child: Container(
+                        padding: EdgeInsets.symmetric(horizontal: 12.w),
+                        decoration: BoxDecoration(
+                          color: appTheme,
+                          borderRadius: BorderRadius.circular(8.r),
+                          border: Border.all(color: Colors.white24),
+                        ),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String>(
+                            value: provider.filterStatus,
+                            dropdownColor: appTheme,
+                            icon: const Icon(
+                              Icons.arrow_drop_down,
+                              color: Colors.white,
+                            ),
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 13.sp,
+                            ),
+                            items: provider.filterOptions.map((status) {
+                              return DropdownMenuItem(
+                                value: status,
+                                child: Text(status.toUpperCase()),
+                              );
+                            }).toList(),
+                            onChanged: (val) {
+                              if (val != null) {
+                                provider.setFilterStatus(val);
+                              }
+                            },
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            );
-          }
+              Expanded(
+                child: Builder(
+                  builder: (context) {
+                    if (provider.loading && provider.orders.isEmpty) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
 
-          return ListView.builder(
-            controller: _scrollController,
-            padding: EdgeInsets.all(12.w),
-            itemCount: provider.orders.length + (provider.hasMore ? 1 : 0),
-            itemBuilder: (context, index) {
-              if (index == provider.orders.length) {
-                return Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24.h),
-                  child: const Center(child: CircularProgressIndicator()),
-                );
-              }
+                    if (provider.orders.isEmpty) {
+                      return Center(
+                        child: Text(
+                          "No orders found",
+                          style: TextStyle(
+                            fontSize: 14.sp,
+                            color: Colors.white,
+                          ),
+                        ),
+                      );
+                    }
 
-              final order = provider.orders[index];
-              return InkWell(
-                onTap: () {
-                  Navigator.push(
-  context,
-  MaterialPageRoute(
-    builder: (_) => OrderDetailsPage(order: order),
-  ),
-);
+                    return ListView.builder(
+                      controller: _scrollController,
+                      padding: EdgeInsets.all(12.w),
+                      itemCount:
+                          provider.orders.length + (provider.hasMore ? 1 : 0),
+                      itemBuilder: (context, index) {
+                        if (index == provider.orders.length) {
+                          return Padding(
+                            padding: EdgeInsets.symmetric(vertical: 24.h),
+                            child: const Center(
+                              child: CircularProgressIndicator(),
+                            ),
+                          );
+                        }
 
-                },
-                child: AdminOrderCard(order: order));
-            },
+                        final order = provider.orders[index];
+                        return InkWell(
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => OrderDetailsPage(order: order),
+                              ),
+                            );
+                          },
+                          child: AdminOrderCard(order: order),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
           );
         },
       ),
     );
   }
 }
+
 class AdminOrderCard extends StatelessWidget {
   final OrderModel order;
   const AdminOrderCard({super.key, required this.order});
@@ -118,9 +183,7 @@ class AdminOrderCard extends StatelessWidget {
       elevation: 1,
       color: black,
       margin: EdgeInsets.only(bottom: 10.h),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10.r),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.r)),
       child: Padding(
         padding: EdgeInsets.all(12.w),
         child: Column(
@@ -131,7 +194,7 @@ class AdminOrderCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 SelectableText(
-                  "ORDER ID: ${order.id}",
+                  "ORDER ID: ${order.id.substring(0, 8)}...",
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 13.sp,
@@ -139,8 +202,10 @@ class AdminOrderCard extends StatelessWidget {
                   ),
                 ),
                 Container(
-                  padding:
-                      EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 10.w,
+                    vertical: 4.h,
+                  ),
                   decoration: BoxDecoration(
                     color: _statusColor().withOpacity(0.12),
                     borderRadius: BorderRadius.circular(6.r),
@@ -176,17 +241,11 @@ class AdminOrderCard extends StatelessWidget {
               children: [
                 Text(
                   "Mobile: ${address.mobile}",
-                  style: TextStyle(
-                    fontSize: 12.sp,
-                    color: Colors.grey,
-                  ),
+                  style: TextStyle(fontSize: 12.sp, color: Colors.grey),
                 ),
                 Text(
                   "${order.createdAt.day}/${order.createdAt.month}/${order.createdAt.year}",
-                  style: TextStyle(
-                    fontSize: 12.sp,
-                    color: Colors.white,
-                  ),
+                  style: TextStyle(fontSize: 12.sp, color: Colors.white),
                 ),
               ],
             ),
@@ -198,10 +257,7 @@ class AdminOrderCard extends StatelessWidget {
               "${address.addressLine}, ${address.city}, ${address.state}",
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12.sp,
-                color: Colors.grey,
-              ),
+              style: TextStyle(fontSize: 12.sp, color: Colors.grey),
             ),
 
             SizedBox(height: 10.h),
@@ -213,10 +269,7 @@ class AdminOrderCard extends StatelessWidget {
               children: [
                 Text(
                   "${order.items.length} items",
-                  style: TextStyle(
-                    fontSize: 12.sp,
-                    color: Colors.amber,
-                  ),
+                  style: TextStyle(fontSize: 12.sp, color: Colors.amber),
                 ),
                 const Spacer(),
                 Text(

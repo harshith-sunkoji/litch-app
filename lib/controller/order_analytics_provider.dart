@@ -33,77 +33,73 @@ class OrderAnalyticsProvider extends ChangeNotifier {
   /// ⚠️ Admin attention
   int shippedWithoutTracking = 0;
 
-  /// 🔄 Fetch analytics (aggregate queries only)
   Future<void> fetchAnalytics({bool force = false}) async {
-    if (_loading) return;
-
-    // 🚫 prevent refetch unless forced
-    if (_hasFetched && !force) return;
+    if (_loading || (_hasFetched && !force)) return;
 
     _loading = true;
     notifyListeners();
 
     try {
       final ordersRef = _firestore.collection('orders');
-
-      totalOrders = await _count(ordersRef);
-      deliveredOrders = await _count(
-        ordersRef.where('status', isEqualTo: 'delivered'),
-      );
-      shippedOrders = await _count(
-        ordersRef.where('status', isEqualTo: 'shipped'),
-      );
-      cancelledOrders = await _count(
-        ordersRef.where('status', isEqualTo: 'cancelled'),
-      );
-      returnedOrders = await _count(
-        ordersRef.where('status', isEqualTo: 'returned'),
-      );
-
-      ordersWithTracking = await _count(
-        ordersRef.where('trackingId', isNull: false),
-      );
-      ordersWithoutTracking = await _count(
-        ordersRef.where('trackingId', isNull: true),
-      );
-      deliveredOrdersSubtotal = await ordersRef
-          .where("status", isEqualTo: "delivered")
-          .aggregate(sum("subtotal"))
-          .get()
-          .then((res) => (res.getSum("subtotal") ?? 0).toDouble());
-      print(deliveredOrdersSubtotal);
-
-      codOrders = await _count(
-        ordersRef.where('paymentMode', isEqualTo: 'cod'),
-      );
-      onlineOrders = await _count(
-        ordersRef.where('paymentMode', isEqualTo: 'online'),
-      );
-
       final now = DateTime.now();
       final todayStart = DateTime(now.year, now.month, now.day);
-      final todayEnd = todayStart.add(const Duration(days: 1));
+      final last7Days = now.subtract(const Duration(days: 7));
 
-      todayOrders = await _count(
+      // Run all queries in parallel
+      final results = await Future.wait([
+        ordersRef.count().get(), // 0: Total
+        // Combine count and sum for delivered
+        ordersRef
+            .where('status', isEqualTo: 'delivered')
+            .aggregate(count(), sum('subtotal'))
+            .get(), // 1
+
+        ordersRef.where('status', isEqualTo: 'shipped').count().get(), // 2
+        ordersRef.where('status', isEqualTo: 'cancelled').count().get(), // 3
+        ordersRef.where('status', isEqualTo: 'returned').count().get(), // 4
+        ordersRef.where('trackingId', isNull: false).count().get(), // 5
+        ordersRef.where('trackingId', isNull: true).count().get(), // 6
+        ordersRef.where('paymentMethod', isEqualTo: 'cod').count().get(), // 7
+        ordersRef
+            .where('paymentMethod', isEqualTo: 'online')
+            .count()
+            .get(), // 8
+
         ordersRef
             .where('createdAt', isGreaterThanOrEqualTo: todayStart)
-            .where('createdAt', isLessThan: todayEnd),
-      );
+            .count()
+            .get(), // 9
+        ordersRef
+            .where('createdAt', isGreaterThanOrEqualTo: last7Days)
+            .count()
+            .get(), // 10
 
-      last7DaysOrders = await _count(
-        ordersRef.where(
-          'createdAt',
-          isGreaterThanOrEqualTo: now.subtract(const Duration(days: 7)),
-        ),
-      );
-
-      shippedWithoutTracking = await _count(
         ordersRef
             .where('status', isEqualTo: 'shipped')
-            .where('trackingId', isNull: true),
-      );
+            .where('trackingId', isNull: true)
+            .count()
+            .get(), // 11
+      ]);
 
-      _hasFetched = true; // ✅ mark cached
+      // Map results back to variables
+      totalOrders = results[0].count ?? 0;
+
+      // Delivered combined result
+      deliveredOrders = results[1].count ?? 0;
+      deliveredOrdersSubtotal = (results[1].getSum('subtotal') ?? 0).toDouble();
+
+      shippedOrders = results[2].count ?? 0;
+      cancelledOrders = results[3].count ?? 0;
+      returnedOrders = results[4].count ?? 0;
+      ordersWithTracking = results[5].count ?? 0;
+      ordersWithoutTracking = results[6].count ?? 0;
+      codOrders = results[7].count ?? 0;
+      onlineOrders = results[8].count ?? 0;
+      todayOrders = results[9].count ?? 0;
+      last7DaysOrders = results[10].count ?? 0;
+      shippedWithoutTracking = results[11].count ?? 0;
+
+      _hasFetched = true;
     } catch (e) {
       debugPrint('Analytics error: $e');
     } finally {
@@ -112,7 +108,6 @@ class OrderAnalyticsProvider extends ChangeNotifier {
     }
   }
 
-  /// 🔢 Aggregate count helper
   Future<int> _count(Query query) async {
     final snapshot = await query.count().get();
     return snapshot.count ?? 0;
